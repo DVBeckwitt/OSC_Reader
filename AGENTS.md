@@ -36,6 +36,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e .
+python -m pip install -r requirements-dev.txt
 ```
 
 Optional analysis features require extra scientific packages documented in the
@@ -43,10 +44,16 @@ README. Normal local use does not require secrets, API keys, or `.env` files.
 
 ## Validation Commands
 
-Run the focused check for your change first, then the full gate before handoff:
+Run the focused check for your change first:
 
 ```powershell
 python -m pytest -q
+```
+
+Run the full gate before handoff:
+
+```powershell
+python -m pytest --cov=OSC_Reader --cov-report=term-missing
 python -m compileall OSC_Reader
 python -m ruff check .
 git diff --check
@@ -58,6 +65,10 @@ Formatting guidance and manual viewer checks live in `CONTRIBUTING.md`.
 For viewer changes, also smoke test opening the desktop viewer and switching
 between `Detector`, `phi/2theta`, and `q-space` views with a representative
 detector image.
+
+CI includes a generated-image offscreen viewer smoke test and a focused scan
+for common committed secret patterns. Follow `SECURITY.md` for vulnerability or
+credential disclosure.
 
 ## Change Boundaries
 

@@ -14,7 +14,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e .
-python -m pip install pytest ruff build
+python -m pip install -r requirements-dev.txt
 ```
 
 Optional analysis helpers require extra scientific packages listed in the
@@ -34,7 +34,7 @@ README. Install them only when working on `OSC_Reader/tools.py`,
 Run the local gate before review:
 
 ```powershell
-python -m pytest -q
+python -m pytest --cov=OSC_Reader --cov-report=term-missing
 python -m compileall OSC_Reader
 python -m ruff check .
 git diff --check
@@ -66,13 +66,16 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
 - [ ] Viewer changes include manual smoke-test notes.
 - [ ] No secrets, private datasets, cache files, or accidental archives were
       committed.
+- [ ] Security-sensitive changes follow `SECURITY.md`.
 
 ## Release and Rollback Status
 
 `OSC_Reader` ships as a local Python package and desktop application. There is
 no production service, database migration, or hosted deployment path in this
 repository. Release readiness means the CI-equivalent local gate passes and a
-wheel/source distribution builds successfully.
+wheel/source distribution builds successfully. CI also runs a focused scan for
+common committed secret patterns and Dependabot checks Python and GitHub Actions
+dependencies weekly.
 
 Rollback for an internal package release is to install the previous wheel or
 source distribution, or to revert the responsible git commit. No user data

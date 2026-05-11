@@ -88,6 +88,21 @@ The local command interface is intentionally small. Raw `python -m ...` and
 CI mirrors those commands directly. There is no project-specific command runner
 or generated wrapper script to keep in sync.
 
+## Governance Surface
+
+GitHub-native governance is kept in `.github/` and the repository root:
+
+- `.github/dependabot.yml` checks Python and GitHub Actions dependencies weekly.
+- `.github/pull_request_template.md` prompts contributors for validation,
+  scope, docs, security, and viewer smoke-test notes.
+- `SECURITY.md` documents supported branches/builds, private vulnerability
+  reporting expectations, and local secret hygiene.
+- The CI committed-secret scan reports only affected paths, not matched values,
+  so failed Actions logs do not expose suspected secrets.
+
+These files are process interfaces for maintainers and agents. They do not
+change the Python package API, detector I/O behavior, or desktop UI behavior.
+
 ## Decision Log
 
 ### 2026-05-11: Agent-readiness tooling and Python support
@@ -95,9 +110,10 @@ or generated wrapper script to keep in sync.
 Status: accepted.
 
 Decision: keep packaging metadata in `setup.py`, add `pyproject.toml` only for
-build-system and tool configuration, validate pull requests with GitHub
-Actions, and document Python 3.10+ as the supported runtime. Python 3.8 and 3.9
-support is retired because the codebase already uses Python 3.10 syntax.
+build-system, test coverage, and tool configuration, validate pull requests
+with GitHub Actions, and document Python 3.10+ as the supported runtime.
+Python 3.8 and 3.9 support is retired because the codebase already uses Python
+3.10 syntax.
 
 Alternatives considered:
 
@@ -108,8 +124,10 @@ Alternatives considered:
   and an optional local command runner adds another interface agents must learn.
 
 Consequences: contributors and agents have one documented validation gate, CI
-checks the lowest and newest supported Python versions, and rollback remains a
-normal package or git revert because no runtime data migration is involved.
+checks the lowest and newest supported Python versions, coverage has a measured
+baseline, security scan failures avoid echoing matched values, and rollback
+remains a normal package or git revert because no runtime data migration is
+involved.
 
 ## Architectural Risks
 

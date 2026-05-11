@@ -6,12 +6,17 @@
   - Added coding-agent guidance, contributor workflow, architecture/status
     notes, build/tool configuration, line-ending policy, and a GitHub Actions
     validation gate.
-  - CI validates Python 3.10 and 3.13, runs tests, compile checks, Ruff,
-    whitespace checks, and builds a distribution once on the newest supported
-    Python version.
+  - CI validates Python 3.10 and 3.13, runs coverage-enabled tests, compile
+    checks, Ruff, whitespace checks, a focused committed-secret scan, and builds
+    a distribution once on the newest supported Python version.
+  - The committed-secret scan reports only affected file paths so CI logs do not
+    expose matched secret values.
+  - Added pinned direct dev requirements, Dependabot, SECURITY.md, a pull
+    request template, and an offscreen viewer smoke test using generated
+    temporary image data.
   - Python 3.8 and 3.9 support is retired in docs and package metadata because
     the codebase already uses Python 3.10 syntax.
-  - Status: documentation/tooling feature is ready for review; no detector I/O,
+  - Status: documentation/tooling feature is locally verified; no detector I/O,
     conversion, GUI, or public Python API behavior was intentionally changed.
   - Rollback: revert the documentation/tooling commit or install the previous
     package build; no data migration is involved.
@@ -44,9 +49,12 @@
   - Known follow-up from review: coordinate-stat caches should be hardened against mutable cached arrays and bounded by memory size before wider distribution.
 
 - **Validation:**
-  - Verified with `python -m pytest -q`.
+  - Verified with `python -m pytest --cov=OSC_Reader --cov-report=term-missing`.
   - Verified with `python -m compileall OSC_Reader`.
-  - Verified with `git diff --check origin/main...HEAD`.
+  - Verified with `python -m ruff check .`.
+  - Verified with `git diff --check`.
+  - Verified with local and CI-style committed-secret scans.
+  - Verified with `python -m build`.
 
 ## Changes Made in the New Version 0.3.1
 
