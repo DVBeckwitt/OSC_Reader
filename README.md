@@ -75,30 +75,42 @@ Maintainer and agent-facing guidance is split into focused documents:
   expectations.
 - [docs/architecture.md](docs/architecture.md) for module boundaries and
   architectural risks.
+- [docs/decisions/](docs/decisions/) for accepted architecture and tooling
+  decisions.
 
 ## Current Project Status
 
 - **Agent-readiness feature:** repository guidance, contributor workflow,
-  architecture notes, build/tool configuration, line-ending policy, coverage,
-  offscreen viewer smoke testing, governance files, and CI are documented and
-  locally verified.
+  architecture notes, ADRs, build/tool configuration, line-ending policy,
+  pre-commit hooks, advisory type checking, coverage, offscreen viewer smoke
+  testing, governance files, and CI are documented and locally verified. The
+  guardrail feature is complete for this change set.
 - **Bug/error status:** packaging license metadata is normalized, the stale
   viewer-image placeholder was removed, accidental archive and credential files
   are ignored, Python support metadata now matches the codebase, and CI scans
   for common committed secret patterns without printing matched secret values.
+  Optional Gitleaks configuration is available for maintainers who run that
+  tool locally. No detector I/O, conversion, GUI, or public API bug fix is
+  included in the guardrail change.
 - **Migration status:** Python 3.8 and 3.9 are retired; use Python 3.10 or
-  newer. Existing viewer cache files do not need manual migration.
+  newer. The contributor workflow now prefers `python scripts/validate.py`,
+  while the underlying raw commands remain documented and supported. Existing
+  viewer cache files do not need manual migration, and no public Python API is
+  deprecated by the guardrail change.
 - **Shipping status:** this is a local package and desktop app, not a hosted
-  service. Release readiness means tests, compile check, Ruff, whitespace check,
-  secret scan, and package build pass. Rollback is reinstalling the previous
-  package build or reverting the responsible git commit.
+  service. Release readiness means tests, compile check, Ruff, mypy, whitespace
+  check, secret scan, pre-commit hooks, and package build pass. Rollback is
+  reinstalling the previous package build or reverting the responsible git
+  commit.
 
 ## Repository Layout
 
 ```text
 OSC_Reader/
 |-- .github/
+|   |-- CODEOWNERS          # Default review ownership
 |   |-- dependabot.yml      # Weekly dependency update checks
+|   |-- ISSUE_TEMPLATE/     # Structured bug and feature intake forms
 |   |-- pull_request_template.md
 |   |                       # PR validation and scope checklist
 |   `-- workflows/
@@ -117,9 +129,16 @@ OSC_Reader/
 |   `-- Validator.ipynb      # Notebook for validation experiments
 |-- docs/
 |   |-- architecture.md      # Module boundaries and architectural risks
+|   |-- decisions/           # Accepted architecture decision records
 |   `-- viewer_preview.png   # Preview image used in this README
+|-- scripts/
+|   |-- secret_scan.py       # Shared local/CI secret-pattern scanner
+|   `-- validate.py          # Local validation gate wrapper
+|-- .gitleaks.toml           # Optional Gitleaks config
+|-- .pre-commit-config.yaml  # Local pre-commit guardrails
 |-- AGENTS.md                # Coding-agent operating guide
 |-- CONTRIBUTING.md          # Contributor workflow and PR checklist
+|-- constraints-dev.txt      # Transitive dev-tool pins
 |-- pyproject.toml           # Build-system and tooling configuration
 |-- Run_OSC_Viewer.bat       # Windows launcher for the Qt viewer
 |-- Register_OSC_Default_App.bat
@@ -217,6 +236,12 @@ Development validation tools:
 
 ```bash
 python -m pip install -r requirements-dev.txt
+```
+
+Optional commit-time guardrails:
+
+```bash
+pre-commit install
 ```
 
 Standard install:
@@ -840,10 +865,16 @@ uniform `qr` and `qz` centers.
 | Command | Purpose |
 | --- | --- |
 | `python -m pip install -r requirements-dev.txt` | Install pinned direct validation tools |
+| `python scripts/validate.py` | Run the full local validation gate |
+| `python scripts/validate.py --no-build` | Run the local gate without building distributions |
 | `python -m pytest --cov=OSC_Reader --cov-report=term-missing` | Run tests with coverage and the current baseline gate |
 | `python -m compileall OSC_Reader` | Compile-check the package |
 | `python -m ruff check .` | Run the conservative Ruff lint gate |
+| `python -m mypy` | Run the advisory type-checking slice |
 | `git diff --check` | Check for whitespace errors before commit |
+| `python scripts/secret_scan.py` | Scan tracked and untracked text files for common secret patterns |
+| `pre-commit run --all-files` | Run local pre-commit hooks across the repository |
+| `gitleaks git --config .gitleaks.toml .` | Optional Gitleaks scan when the Gitleaks binary is installed |
 | `python -m build` | Build source and wheel distributions |
 | `python -m OSC_Reader.OSC_Viewer` | Launch the GUI and open a file picker |
 | `python -m OSC_Reader.OSC_Viewer path/to/file` | Launch the GUI with a specific detector image |
@@ -864,16 +895,25 @@ offscreen Qt smoke test that loads a generated temporary TIFF image without
 checking in detector fixtures.
 
 GitHub Actions runs coverage-enabled tests, compile checks, linting, whitespace
-checks, a focused committed-secret scan that reports only affected paths, and
-one distribution build on pull requests and pushes to `main` or `master`.
+checks, advisory mypy, a focused committed-secret scan that reports only
+affected paths, and one distribution build on pull requests and pushes to
+`main` or `master`.
 
 Run the local gate before committing or distributing viewer changes:
+
+```bash
+python scripts/validate.py
+```
+
+The wrapper runs the same local checks listed below:
 
 ```bash
 python -m pytest --cov=OSC_Reader --cov-report=term-missing
 python -m compileall OSC_Reader
 python -m ruff check .
+python -m mypy
 git diff --check
+python scripts/secret_scan.py
 python -m build
 ```
 

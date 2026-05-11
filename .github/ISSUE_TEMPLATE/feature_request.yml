@@ -1,0 +1,40 @@
+name: Feature request
+description: Propose a focused improvement to detector I/O, conversion, viewer behavior, or tooling.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What user workflow or contributor workflow should improve?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Smallest useful scope
+      description: Describe the minimum change that would make this useful.
+    validations:
+      required: true
+  - type: textarea
+    id: non-goals
+    attributes:
+      label: Non-goals
+      description: What should this request avoid changing?
+    validations:
+      required: false
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation expectations
+      description: Which tests, commands, or manual viewer checks should prove the change?
+    validations:
+      required: true
+  - type: checkboxes
+    id: compatibility
+    attributes:
+      label: Compatibility
+      options:
+        - label: I considered whether this changes public Python APIs, file formats, or existing viewer workflows.
+          required: true

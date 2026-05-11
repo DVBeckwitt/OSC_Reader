@@ -15,6 +15,7 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -e .
 python -m pip install -r requirements-dev.txt
+pre-commit install
 ```
 
 Optional analysis helpers require extra scientific packages listed in the
@@ -34,15 +35,27 @@ README. Install them only when working on `OSC_Reader/tools.py`,
 Run the local gate before review:
 
 ```powershell
+python scripts\validate.py
+```
+
+The wrapper runs these checks:
+
+```powershell
 python -m pytest --cov=OSC_Reader --cov-report=term-missing
 python -m compileall OSC_Reader
 python -m ruff check .
+python -m mypy
 git diff --check
+python scripts\secret_scan.py
 python -m build
 ```
 
 Use `python -m ruff format .` for intentional formatting-only changes. Keep
 formatting-only changes separate from behavior changes.
+
+Run `pre-commit run --all-files` after changing the hook config. Maintainers
+who have Gitleaks installed can also run
+`gitleaks git --config .gitleaks.toml .`.
 
 ## Manual Viewer Checks
 
@@ -66,6 +79,7 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
 - [ ] Viewer changes include manual smoke-test notes.
 - [ ] No secrets, private datasets, cache files, or accidental archives were
       committed.
+- [ ] `python scripts\secret_scan.py` or the equivalent CI secret scan passed.
 - [ ] Security-sensitive changes follow `SECURITY.md`.
 
 ## Release and Rollback Status
@@ -73,14 +87,18 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
 `OSC_Reader` ships as a local Python package and desktop application. There is
 no production service, database migration, or hosted deployment path in this
 repository. Release readiness means the CI-equivalent local gate passes and a
-wheel/source distribution builds successfully. CI also runs a focused scan for
-common committed secret patterns and Dependabot checks Python and GitHub Actions
-dependencies weekly.
+wheel/source distribution builds successfully. The current guardrail feature is
+complete when `python scripts\validate.py`, `pre-commit run --all-files`, and
+`python -m build` all pass. CI also runs advisory mypy, a focused scan for
+common committed secret patterns, and Dependabot checks Python and GitHub
+Actions dependencies weekly.
 
 Rollback for an internal package release is to install the previous wheel or
 source distribution, or to revert the responsible git commit. No user data
 migration is required for the current documentation, tooling, or viewer-fix
-status.
+status. The validation workflow migration is advisory: contributors should use
+`python scripts\validate.py`, but the raw commands remain documented and valid.
+No public Python API is deprecated by this guardrail work.
 
 ## Review Expectations
 

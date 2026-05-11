@@ -25,7 +25,15 @@ packaging, CI configuration, or accidental data disclosure.
 ## Local Secret Hygiene
 
 Never commit `.env` files, private keys, API tokens, raw detector datasets,
-cache files, or generated archives. The CI workflow includes a focused scan for
-common high-risk secret patterns and reports only affected paths instead of
-matched values, but contributors remain responsible for reviewing their diffs
-before opening a pull request.
+cache files, or generated archives. Run `python scripts/secret_scan.py` before
+review when credentials or private file paths may have touched the workspace.
+The CI workflow uses the same focused scan for common high-risk secret patterns
+and reports only affected paths instead of matched values, but contributors
+remain responsible for reviewing their diffs before opening a pull request.
+
+Maintainers who have the Gitleaks binary installed can run the optional broader
+scan:
+
+```bash
+gitleaks git --config .gitleaks.toml .
+```

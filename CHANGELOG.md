@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Added stronger agent guardrails and validation entrypoints:**
+  - Added local pre-commit hooks for Ruff, whitespace, and secret scanning.
+  - Added `scripts/validate.py` and `scripts/secret_scan.py` as reusable local
+    and CI validation entrypoints.
+  - Added advisory mypy coverage, modest Ruff expansion, reproducible dev
+    constraints, CODEOWNERS, issue forms, ADRs, optional Gitleaks config, and
+    focused detector-loader tests.
+  - Status: tooling and documentation feature is locally verified; no detector
+    I/O, conversion, GUI, or public Python API behavior was intentionally
+    changed.
+  - Rollback: revert the guardrail/tooling commit; no data migration is
+    involved.
+
 - **Added agent-readiness and CI documentation:**
   - Added coding-agent guidance, contributor workflow, architecture/status
     notes, build/tool configuration, line-ending policy, and a GitHub Actions
@@ -49,11 +62,14 @@
   - Known follow-up from review: coordinate-stat caches should be hardened against mutable cached arrays and bounded by memory size before wider distribution.
 
 - **Validation:**
+  - Verified with `python scripts\validate.py --no-build`.
   - Verified with `python -m pytest --cov=OSC_Reader --cov-report=term-missing`.
   - Verified with `python -m compileall OSC_Reader`.
   - Verified with `python -m ruff check .`.
+  - Verified with `python -m mypy`.
   - Verified with `git diff --check`.
   - Verified with local and CI-style committed-secret scans.
+  - Verified with `pre-commit run --all-files`.
   - Verified with `python -m build`.
 
 ## Changes Made in the New Version 0.3.1

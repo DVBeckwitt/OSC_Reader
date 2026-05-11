@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible problem in the package, viewer, or tooling.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What failed, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: List the smallest steps, command, or viewer workflow that triggers the problem.
+      placeholder: |
+        1. Run ...
+        2. Open ...
+        3. See ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      value: |
+        - OS:
+        - Python:
+        - OSC_Reader commit or version:
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation output
+      description: Paste the relevant command output or viewer error. Remove secrets and private paths.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: data-safety
+    attributes:
+      label: Data safety
+      options:
+        - label: I did not attach private detector data, credentials, or local cache files.
+          required: true

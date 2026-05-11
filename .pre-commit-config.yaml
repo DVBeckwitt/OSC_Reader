@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff check
+        entry: python -m ruff check
+        language: system
+        types: [python]
+
+      - id: whitespace-diff-check
+        name: Whitespace diff check
+        entry: python scripts/validate.py --only whitespace
+        language: system
+        pass_filenames: false
+
+      - id: secret-scan
+        name: Secret pattern scan
+        entry: python scripts/secret_scan.py
+        language: system
+        types: [text]

@@ -25,7 +25,8 @@ developer overview.
 - `tests/` - `unittest` tests collected by pytest, including offscreen Qt
   regression coverage.
 - `Validation/` - validation notes, notebook, and generated comparison outputs.
-- `docs/` - supporting images and architecture documentation.
+- `docs/` - supporting images, ADRs, and architecture documentation.
+- `scripts/` - local validation and secret-scanning entrypoints.
 - `Run_OSC_Viewer.bat` - Windows launcher.
 - `Register_OSC_Default_App.bat` - Windows user-level `.osc` file association.
 
@@ -37,6 +38,7 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -e .
 python -m pip install -r requirements-dev.txt
+pre-commit install
 ```
 
 Optional analysis features require extra scientific packages documented in the
@@ -53,12 +55,11 @@ python -m pytest -q
 Run the full gate before handoff:
 
 ```powershell
-python -m pytest --cov=OSC_Reader --cov-report=term-missing
-python -m compileall OSC_Reader
-python -m ruff check .
-git diff --check
-python -m build
+python scripts\validate.py
 ```
+
+Useful individual checks are `python -m mypy`, `python scripts\secret_scan.py`,
+`git diff --check`, and `pre-commit run --all-files`.
 
 Formatting guidance and manual viewer checks live in `CONTRIBUTING.md`.
 
@@ -66,9 +67,9 @@ For viewer changes, also smoke test opening the desktop viewer and switching
 between `Detector`, `phi/2theta`, and `q-space` views with a representative
 detector image.
 
-CI includes a generated-image offscreen viewer smoke test and a focused scan
-for common committed secret patterns. Follow `SECURITY.md` for vulnerability or
-credential disclosure.
+CI includes a generated-image offscreen viewer smoke test, advisory type
+checking, and a focused scan for common committed secret patterns. Follow
+`SECURITY.md` for vulnerability or credential disclosure.
 
 ## Change Boundaries
 
@@ -111,4 +112,6 @@ Never:
 
 - Start with `README.md` for user workflows and public examples.
 - Read `docs/architecture.md` before changing module boundaries.
+- Read `docs/decisions/` before changing tooling, governance, or support
+  policy.
 - Read `CONTRIBUTING.md` before preparing a branch or pull request.

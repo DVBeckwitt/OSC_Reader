@@ -36,6 +36,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            constraints-dev.txt
 
       - name: Install dependencies
         run: |
@@ -52,6 +55,9 @@ jobs:
       - name: Lint
         run: python -m ruff check .
 
+      - name: Type check
+        run: python -m mypy
+
       - name: Check whitespace
         shell: pwsh
         run: |
@@ -63,24 +69,7 @@ jobs:
           }
 
       - name: Scan for committed secrets
-        shell: pwsh
-        run: |
-          $matches = git grep -l -I -E `
-            -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' `
-            -e 'AKIA[0-9A-Z]{16}' `
-            -e 'gh[pousr]_[A-Za-z0-9_]{36,}' `
-            -e 'xox[baprs]-[A-Za-z0-9-]{20,}' `
-            -e 'sk-[A-Za-z0-9]{32,}' `
-            -- .
-          if ($LASTEXITCODE -eq 1) {
-            exit 0
-          }
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-          $paths = $matches | Sort-Object -Unique
-          Write-Error "Potential committed secret pattern found in file(s):`n$($paths -join "`n")"
-          exit 1
+        run: python scripts/secret_scan.py
 
       - name: Build distribution
         if: matrix.python-version == '3.13'

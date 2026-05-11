@@ -1,0 +1,5 @@
+# Default reviewer for repository changes.
+* @DVBeckwitt
+
+# Keep the ownership rule itself protected by the default reviewer.
+/.github/CODEOWNERS @DVBeckwitt

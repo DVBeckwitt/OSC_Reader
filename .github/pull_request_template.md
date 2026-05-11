@@ -4,11 +4,14 @@
 
 ## Validation
 
+- [ ] `python scripts/validate.py`
 - [ ] `python -m pip install -r requirements-dev.txt`
 - [ ] `python -m pytest --cov=OSC_Reader --cov-report=term-missing`
 - [ ] `python -m compileall OSC_Reader`
 - [ ] `python -m ruff check .`
+- [ ] `python -m mypy`
 - [ ] `git diff --check`
+- [ ] `python scripts/secret_scan.py`
 - [ ] `python -m build`
 
 ## Scope Checks

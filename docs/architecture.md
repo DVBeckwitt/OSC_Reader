@@ -83,27 +83,41 @@ reviewed validation fixtures.
 
 ## Command and Tooling Surface
 
-The local command interface is intentionally small. Raw `python -m ...` and
-`git diff --check` commands are the source of truth in `CONTRIBUTING.md`, and
-CI mirrors those commands directly. There is no project-specific command runner
-or generated wrapper script to keep in sync.
+The local command interface is intentionally small. `python scripts/validate.py`
+is the one-command validation entrypoint for contributors and agents, and the
+raw `python -m ...`, `git diff --check`, and secret-scan commands remain listed
+in `CONTRIBUTING.md` for transparency. CI mirrors those gates directly where it
+needs pull-request-aware behavior. This is an additive workflow migration, not
+a deprecation of the raw commands or any public Python package interface.
 
 ## Governance Surface
 
 GitHub-native governance is kept in `.github/` and the repository root:
 
 - `.github/dependabot.yml` checks Python and GitHub Actions dependencies weekly.
+- `.github/CODEOWNERS` assigns default review ownership.
+- `.github/ISSUE_TEMPLATE/` provides structured bug and feature intake forms.
 - `.github/pull_request_template.md` prompts contributors for validation,
   scope, docs, security, and viewer smoke-test notes.
+- `.pre-commit-config.yaml` runs local Ruff, whitespace, and secret-scan
+  guardrails.
+- `.gitleaks.toml` lets maintainers run optional Gitleaks scans with the
+  default Gitleaks rule set.
 - `SECURITY.md` documents supported branches/builds, private vulnerability
   reporting expectations, and local secret hygiene.
-- The CI committed-secret scan reports only affected paths, not matched values,
-  so failed Actions logs do not expose suspected secrets.
+- `scripts/secret_scan.py` is the shared local/CI committed-secret scan and
+  reports only affected paths, not matched values, so failed logs do not expose
+  suspected secrets.
 
 These files are process interfaces for maintainers and agents. They do not
 change the Python package API, detector I/O behavior, or desktop UI behavior.
 
 ## Decision Log
+
+Architecture decisions are tracked as ADRs in `docs/decisions/`.
+
+- [0001: Python Support and Validation Gate](decisions/0001-python-support-and-validation.md)
+- [0002: Agent Guardrails and Repository Governance](decisions/0002-agent-guardrails-and-repository-governance.md)
 
 ### 2026-05-11: Agent-readiness tooling and Python support
 
