@@ -10,6 +10,17 @@
 *.ppm
 *.jpeg
 *.pgm
+*.zip
+*.7z
+*.tar
+*.tar.gz
+
+# Local secrets and credentials
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
 
 
 # Python compiled filed

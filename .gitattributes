@@ -1,0 +1,15 @@
+# Keep text files stable across Windows and Unix checkouts.
+*.md text eol=lf
+*.py text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+.gitattributes text eol=lf
+.gitignore text eol=lf
+
+# Windows launcher scripts should keep CRLF endings.
+*.bat text eol=crlf
+
+# Binary artifacts must not be line-normalized.
+*.png binary
+*.zip binary

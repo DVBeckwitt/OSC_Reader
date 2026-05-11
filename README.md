@@ -38,6 +38,8 @@ main use cases are:
 - [Prerequisites](#prerequisites)
 - [Getting Started](#getting-started)
 - [Quick Start](#quick-start)
+- [Project Guidance](#project-guidance)
+- [Current Project Status](#current-project-status)
 - [Desktop Viewer Guide](#desktop-viewer-guide)
 - [Python API Overview](#python-api-overview)
 - [Architecture](#architecture)
@@ -54,7 +56,7 @@ main use cases are:
 
 | Area | Technology |
 | --- | --- |
-| Language | Python 3.8+ |
+| Language | Python 3.10+ |
 | Numeric core | NumPy |
 | Fast conversion backend | numba |
 | Detector format compatibility | FabIO |
@@ -64,10 +66,38 @@ main use cases are:
 | Optional analysis stack | matplotlib, pandas, SciPy, pyFAI, lmfit, datashader |
 | Windows desktop helpers | Batch launchers and file-association scripts |
 
+## Project Guidance
+
+Maintainer and agent-facing guidance is split into focused documents:
+
+- [AGENTS.md](AGENTS.md) for coding agents entering the repository.
+- [CONTRIBUTING.md](CONTRIBUTING.md) for local workflow, validation, and PR
+  expectations.
+- [docs/architecture.md](docs/architecture.md) for module boundaries and
+  architectural risks.
+
+## Current Project Status
+
+- **Agent-readiness feature:** repository guidance, contributor workflow,
+  architecture notes, build/tool configuration, line-ending policy, and CI are
+  documented and ready for review.
+- **Bug/error status:** packaging license metadata is normalized, the stale
+  viewer-image placeholder was removed, accidental archive and credential files
+  are ignored, and Python support metadata now matches the codebase.
+- **Migration status:** Python 3.8 and 3.9 are retired; use Python 3.10 or
+  newer. Existing viewer cache files do not need manual migration.
+- **Shipping status:** this is a local package and desktop app, not a hosted
+  service. Release readiness means tests, compile check, Ruff, whitespace check,
+  and package build pass. Rollback is reinstalling the previous package build or
+  reverting the responsible git commit.
+
 ## Repository Layout
 
 ```text
 OSC_Reader/
+|-- .github/
+|   `-- workflows/
+|       `-- ci.yml           # GitHub Actions validation workflow
 |-- OSC_Reader/
 |   |-- __init__.py          # Public package facade with lazy optional exports
 |   |-- OSC_Reader.py        # Native .osc parser plus .asc/.jpg conversion helpers
@@ -81,7 +111,11 @@ OSC_Reader/
 |   |-- Methodology.md       # Validation notes for exported data and comparisons
 |   `-- Validator.ipynb      # Notebook for validation experiments
 |-- docs/
+|   |-- architecture.md      # Module boundaries and architectural risks
 |   `-- viewer_preview.png   # Preview image used in this README
+|-- AGENTS.md                # Coding-agent operating guide
+|-- CONTRIBUTING.md          # Contributor workflow and PR checklist
+|-- pyproject.toml           # Build-system and tooling configuration
 |-- Run_OSC_Viewer.bat       # Windows launcher for the Qt viewer
 |-- Register_OSC_Default_App.bat
 |                           # Windows file-association helper for .osc files
@@ -122,7 +156,7 @@ format list used by the GUI file picker and the public API.
 
 ### Required for the core package
 
-- Python 3.8 or newer
+- Python 3.10 or newer
 - `pip`
 - A desktop environment if you want to run the GUI viewer
 
@@ -601,6 +635,9 @@ Important optional modules:
 
 ## Architecture
 
+For a focused architecture map and change-risk notes, see
+[docs/architecture.md](docs/architecture.md).
+
 ### Public package surface
 
 `OSC_Reader/__init__.py` is the package facade:
@@ -789,7 +826,11 @@ uniform `qr` and `qz` centers.
 
 | Command | Purpose |
 | --- | --- |
+| `python -m pytest -q` | Run the automated test suite |
 | `python -m compileall OSC_Reader` | Compile-check the package |
+| `python -m ruff check .` | Run the conservative Ruff lint gate |
+| `git diff --check` | Check for whitespace errors before commit |
+| `python -m build` | Build source and wheel distributions |
 | `python -m OSC_Reader.OSC_Viewer` | Launch the GUI and open a file picker |
 | `python -m OSC_Reader.OSC_Viewer path/to/file` | Launch the GUI with a specific detector image |
 | `python -c "from OSC_Reader import read_detector_image; ..."` | Script detector I/O from Python |
@@ -806,14 +847,20 @@ uniform `qr` and `qz` centers.
 The repository ships a `unittest`-based automated test suite for detector I/O,
 angle/q-space helpers, and viewer regression coverage.
 
-There is no checked-in CI workflow yet. Treat these local commands as the
-current quality gate before committing or distributing viewer changes:
+GitHub Actions runs tests, compile checks, linting, whitespace checks, and one
+distribution build on pull requests and pushes to `main` or `master`.
+
+Run the local gate before committing or distributing viewer changes:
 
 ```bash
 python -m pytest -q
 python -m compileall OSC_Reader
-git diff --check origin/main...HEAD
+python -m ruff check .
+git diff --check
+python -m build
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the PR checklist.
 
 ### Minimum maintenance checks
 
@@ -947,6 +994,9 @@ Explorer.
 ## Contributing
 
 Pull requests and issue reports are welcome.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full local workflow, validation
+gate, manual viewer checks, and PR checklist.
 
 When changing the repository:
 

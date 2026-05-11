@@ -9,7 +9,7 @@ setup(
     description='A Python toolkit for Rigaku .osc and other common 2D detector image formats',
     long_description=open('README.md').read(),
     long_description_content_type='text/markdown',
-    license='GPLv3',
+    license='GPL-3.0-only',
     keywords=['RAXIS', 'Rigaku', 'image processing', 'OSC conversion'],
     url='https://github.com/DVBeckwitt/OSC_Reader',
     install_requires=[
@@ -26,12 +26,14 @@ setup(
     classifiers=[
         'Development Status :: 3 - Alpha',
         'Intended Audience :: Science/Research',
-        'License :: OSI Approved :: GNU General Public License v3 (GPLv3)',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.8',
+        'Programming Language :: Python :: 3.10',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
+        'Programming Language :: Python :: 3.13',
         'Topic :: Scientific/Engineering :: Image Processing',
     ],
-    python_requires='>=3.8',
+    python_requires='>=3.10',
     include_package_data=True,  # Ensures non-code files are included
     zip_safe=False
 )

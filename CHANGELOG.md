@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **Added agent-readiness and CI documentation:**
+  - Added coding-agent guidance, contributor workflow, architecture/status
+    notes, build/tool configuration, line-ending policy, and a GitHub Actions
+    validation gate.
+  - CI validates Python 3.10 and 3.13, runs tests, compile checks, Ruff,
+    whitespace checks, and builds a distribution once on the newest supported
+    Python version.
+  - Python 3.8 and 3.9 support is retired in docs and package metadata because
+    the codebase already uses Python 3.10 syntax.
+  - Status: documentation/tooling feature is ready for review; no detector I/O,
+    conversion, GUI, or public Python API behavior was intentionally changed.
+  - Rollback: revert the documentation/tooling commit or install the previous
+    package build; no data migration is involved.
+
 - **Fixed detector full-extent reset in the Qt viewer:**
   - `Detector` view now keeps enough pyqtgraph range limit slack for aspect-locked images.
   - `Reset View` now returns to the full detector extent instead of clipping wide or tall detector frames.
@@ -26,7 +40,7 @@
 - **Release status:**
   - The reported `φ/2θ` regression was traced to stale cached sampling values and is fixed.
   - Existing `.osc_reader_cache.json` files do not need manual migration; stale sampling entries are ignored after a detector image loads.
-  - The viewer changes are ready for local smoke testing, not production-style deployment, because this repository has no service runtime or CI workflow.
+  - The viewer changes are ready for local smoke testing, not production-style deployment, because this repository has no service runtime. CI now covers the automated validation gate for future changes.
   - Known follow-up from review: coordinate-stat caches should be hardened against mutable cached arrays and bounded by memory size before wider distribution.
 
 - **Validation:**
