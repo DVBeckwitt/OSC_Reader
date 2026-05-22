@@ -3377,14 +3377,17 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
             print(f"Saved image to {selected}")
             return
 
-        from pyqtgraph.exporters import ImageExporter
-
-        exporter = ImageExporter(self.image_item)
-        try:
-            exporter.parameters()["width"] = max(1200, int(self.image_plot.width() * 2))
-        except Exception:
-            pass
-        exporter.export(selected)
+        self.image_item.render()
+        rendered_image = self.image_item.qimage
+        if rendered_image is None or rendered_image.isNull():
+            return
+        if not rendered_image.save(selected):
+            QtWidgets.QMessageBox.warning(
+                self,
+                "Save image failed",
+                f"Could not save image to {selected}",
+            )
+            return
         print(f"Saved image to {selected}")
 
     def closeEvent(self, event):

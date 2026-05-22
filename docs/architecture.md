@@ -143,12 +143,12 @@ installing a previous package build.
 
 Status: accepted.
 
-Decision: `Save Image` exports the rendered `ImageItem` layer instead of the
-overlay-owning plot item. This keeps the saved detector, `phi/2theta`, or
-`q-space` image free of crosshair lines, beam-center markers, ROI graphics,
-mouse cursor state, axes, and other viewer overlays. The ROI profile dialog
-keeps its separate `Save Figure` behavior because that output is explicitly an
-overlay/profile figure.
+Decision: `Save Image` renders and saves the `ImageItem` buffer directly
+instead of exporting the live scene or overlay-owning plot item. This keeps the
+saved detector, `phi/2theta`, or `q-space` image free of crosshair lines,
+beam-center markers, ROI graphics, mouse cursor state, axes, and other viewer
+overlays. The ROI profile dialog keeps its separate `Save Figure` behavior
+because that output is explicitly an overlay/profile figure.
 
 Migration and rollback: no detector data, cache, packaging, or public Python
 API migration is required. Rollback is reverting the viewer export target

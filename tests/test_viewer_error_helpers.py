@@ -735,36 +735,44 @@ class ViewerErrorHelperTests(unittest.TestCase):
             self._app.processEvents()
 
     @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
-    def test_save_current_view_exports_image_item_without_plot_overlays(self):
+    def test_save_current_view_writes_clean_image_without_crosshair_pixels(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             selected_path = Path(tmpdir) / "clean-export.png"
-            exported = []
-
-            class FakeImageExporter:
-                def __init__(self, item):
-                    self._parameters = {}
-                    exported.append((item, self._parameters))
-
-                def parameters(self):
-                    return self._parameters
-
-                def export(self, path):
-                    exported.append(path)
+            from pyqtgraph.Qt import QtGui
 
             viewer = OSCViewerWindow(filename=None)
             try:
-                viewer.set_data(np.arange(9, dtype=np.float64).reshape(3, 3))
+                viewer.set_data(np.zeros((64, 64), dtype=np.float64))
+                viewer.image_item.setLevels((0.0, 1.0))
+                viewer.update_cursor(32, 32, force=True)
+                viewer.v_line.setVisible(True)
+                viewer.h_line.setVisible(True)
                 self._app.processEvents()
 
                 with mock.patch(
                     "OSC_Reader.OSC_Viewer.QtWidgets.QFileDialog.getSaveFileName",
                     return_value=(str(selected_path), ""),
-                ), mock.patch("pyqtgraph.exporters.ImageExporter", FakeImageExporter):
+                ), mock.patch(
+                    "pyqtgraph.exporters.ImageExporter",
+                    side_effect=AssertionError("Save Image must not export the live scene"),
+                ):
                     viewer.save_current_view()
 
-                self.assertIs(exported[0][0], viewer.image_item)
-                self.assertIsNot(exported[0][0], viewer.image_plot)
-                self.assertEqual(exported[1], str(selected_path))
+                saved = QtGui.QImage(str(selected_path)).convertToFormat(
+                    QtGui.QImage.Format.Format_RGB32
+                )
+                crosshair_red_pixels = 0
+                for y in range(saved.height()):
+                    for x in range(saved.width()):
+                        color = QtGui.QColor(saved.pixel(x, y))
+                        if (
+                            abs(color.red() - 255) <= 8
+                            and abs(color.green() - 59) <= 8
+                            and abs(color.blue() - 48) <= 8
+                        ):
+                            crosshair_red_pixels += 1
+
+                self.assertEqual(crosshair_red_pixels, 0)
             finally:
                 viewer.close()
                 self._app.processEvents()
