@@ -54,6 +54,7 @@ the change is intentional and covered by tests or validation notes.
 
 - file loading through the shared detector loader, including `.osc` drag-and-drop replacement,
 - detector, `phi/2theta`, and `q-space` displays,
+- clean main-image export without viewer overlays,
 - beam-center selection,
 - ROI drawing and profile comparison,
 - viewer cache handling,
@@ -137,6 +138,21 @@ child-widget routing; no shared test helper file was added.
 Migration and rollback: no detector data, cache, packaging, or public Python
 API migration is required. Rollback is reverting the viewer change or
 installing a previous package build.
+
+### 2026-05-22: Clean main image save export
+
+Status: accepted.
+
+Decision: `Save Image` exports the rendered `ImageItem` layer instead of the
+overlay-owning plot item. This keeps the saved detector, `phi/2theta`, or
+`q-space` image free of crosshair lines, beam-center markers, ROI graphics,
+mouse cursor state, axes, and other viewer overlays. The ROI profile dialog
+keeps its separate `Save Figure` behavior because that output is explicitly an
+overlay/profile figure.
+
+Migration and rollback: no detector data, cache, packaging, or public Python
+API migration is required. Rollback is reverting the viewer export target
+change.
 
 ### 2026-05-11: Agent-readiness tooling and Python support
 

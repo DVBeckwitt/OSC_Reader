@@ -735,6 +735,41 @@ class ViewerErrorHelperTests(unittest.TestCase):
             self._app.processEvents()
 
     @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_save_current_view_exports_image_item_without_plot_overlays(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            selected_path = Path(tmpdir) / "clean-export.png"
+            exported = []
+
+            class FakeImageExporter:
+                def __init__(self, item):
+                    self._parameters = {}
+                    exported.append((item, self._parameters))
+
+                def parameters(self):
+                    return self._parameters
+
+                def export(self, path):
+                    exported.append(path)
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                viewer.set_data(np.arange(9, dtype=np.float64).reshape(3, 3))
+                self._app.processEvents()
+
+                with mock.patch(
+                    "OSC_Reader.OSC_Viewer.QtWidgets.QFileDialog.getSaveFileName",
+                    return_value=(str(selected_path), ""),
+                ), mock.patch("pyqtgraph.exporters.ImageExporter", FakeImageExporter):
+                    viewer.save_current_view()
+
+                self.assertIs(exported[0][0], viewer.image_item)
+                self.assertIsNot(exported[0][0], viewer.image_plot)
+                self.assertEqual(exported[1], str(selected_path))
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
     def test_osc_drop_path_accepts_single_local_osc_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             osc_path = Path(tmpdir) / "replacement.osc"

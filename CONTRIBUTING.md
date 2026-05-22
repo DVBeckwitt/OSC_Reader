@@ -71,7 +71,8 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
 6. Toggle image and profile log controls.
 7. Pick a beam center and confirm converted views refresh.
 8. Draw, move, resize, and delete at least one ROI in `phi/2theta` view.
-9. Save the main image and ROI figure when relevant.
+9. Save the main image and confirm it excludes crosshair, beam-center, ROI, and
+   mouse overlays; save the ROI figure when relevant.
 
 ## Pull Request Checklist
 
@@ -102,7 +103,7 @@ status. The validation workflow migration is advisory: contributors should use
 `python scripts\validate.py`, but the raw commands remain documented and valid.
 Open-window `.osc` drag-and-drop replacement is a viewer-only feature and does
 not require cache, data, or Python API migration. No public Python API is
-deprecated by this guardrail or viewer drop work.
+deprecated by this guardrail, viewer drop work, or clean image-save behavior.
 
 ## Review Expectations
 

@@ -98,8 +98,9 @@ Maintainer and agent-facing guidance is split into focused documents:
   are ignored, Python support metadata now matches the codebase, and CI scans
   for common committed secret patterns without printing matched secret values.
   Optional Gitleaks configuration is available for maintainers who run that
-  tool locally. No detector I/O, conversion, GUI, or public API bug fix is
-  included in the guardrail change.
+  tool locally. Main viewer image saves now export the clean rendered image
+  layer without crosshair, beam-center, ROI, mouse, or plot overlays. Detector
+  I/O, conversion, and public Python API behavior are unchanged.
 - **Migration status:** Python 3.8 and 3.9 are retired; use Python 3.10 or
   newer. The contributor workflow now prefers `python scripts/validate.py`,
   while the underlying raw commands remain documented and supported. Existing
@@ -402,7 +403,7 @@ The window is organized into four main regions:
 | --- | --- | --- |
 | `Open Image` | `Ctrl+O` | Open a detector image through the shared file loader |
 | Drop `.osc` file | - | Replace the current detector image by dropping one local `.osc` file onto the open viewer |
-| `Save Image` | `Ctrl+S` | Save the rendered main image plot |
+| `Save Image` | `Ctrl+S` | Save the rendered main image without viewer overlays |
 | `Reset View` | `R` | Reset the current image view to full extent |
 
 ### View controls
@@ -531,7 +532,9 @@ The status bar reports:
 
 ### Save behavior
 
-- `Save Image` exports the currently rendered main image plot.
+- `Save Image` exports the currently rendered main image layer only, without
+  crosshair lines, beam-center marker, ROI graphics, mouse cursor, plot axes, or
+  other viewer overlays.
 - The ROI profile window has its own `Save Figure` button for ROI overlays.
 
 ## Python API Overview
@@ -971,10 +974,11 @@ Docker, Kubernetes, PaaS, or service deployment configuration.
 
 Current viewer-fix status: detector reset, log display hardening, negative
 intensity scaling, stale sampling-cache handling, and open-window `.osc`
-drag-and-drop replacement are fixed and covered by automated tests. Rollback
-for an internal wheel or source distribution is to install the previous package
-build or revert the corresponding git commits; no database, server, or user
-data migration is involved.
+drag-and-drop replacement are fixed and covered by automated tests. Main image
+save/export now targets the clean image layer rather than the overlay-owning
+plot. Rollback for an internal wheel or source distribution is to install the
+previous package build or revert the corresponding git commits; no database,
+server, or user data migration is involved.
 
 ### Build a distribution
 

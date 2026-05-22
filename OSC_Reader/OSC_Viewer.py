@@ -3379,7 +3379,7 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
 
         from pyqtgraph.exporters import ImageExporter
 
-        exporter = ImageExporter(self.image_plot)
+        exporter = ImageExporter(self.image_item)
         try:
             exporter.parameters()["width"] = max(1200, int(self.image_plot.width() * 2))
         except Exception:
