@@ -129,6 +129,11 @@ viewer loader path, rejects unsupported drop payloads, and avoids filesystem
 checks during drag hover so the UI thread is not tied to repeated disk or
 OneDrive metadata lookups. File existence is checked on drop.
 
+Review follow-up: the performance-sensitive hover path keeps filesystem checks
+out of drag-enter and drag-move events. Smoke coverage uses a one-off mock drop
+event, while the event-filter regression tests keep a single local fake for
+child-widget routing; no shared test helper file was added.
+
 Migration and rollback: no detector data, cache, packaging, or public Python
 API migration is required. Rollback is reverting the viewer change or
 installing a previous package build.

@@ -34,21 +34,6 @@ class ViewerSmokeTests(unittest.TestCase):
             time.sleep(0.01)
         self.fail("Timed out waiting for viewer smoke-test condition.")
 
-    class _FakeDropEvent:
-        def __init__(self, mime_data):
-            self._mime_data = mime_data
-            self.accepted = False
-            self.ignored = False
-
-        def mimeData(self):
-            return self._mime_data
-
-        def acceptProposedAction(self):
-            self.accepted = True
-
-        def ignore(self):
-            self.ignored = True
-
     @staticmethod
     def _mime_data_for_local_path(path):
         mime_data = QtCore.QMimeData()
@@ -92,7 +77,8 @@ class ViewerSmokeTests(unittest.TestCase):
             try:
                 viewer.set_data(initial_detector)
 
-                drop_event = self._FakeDropEvent(self._mime_data_for_local_path(osc_path))
+                drop_event = mock.Mock()
+                drop_event.mimeData.return_value = self._mime_data_for_local_path(osc_path)
                 with mock.patch(
                     "OSC_Reader.OSC_Viewer.read_detector_image",
                     return_value=replacement_detector,
@@ -102,8 +88,8 @@ class ViewerSmokeTests(unittest.TestCase):
                         lambda: not viewer._loading and viewer.filename == str(osc_path)
                     )
 
-                self.assertTrue(drop_event.accepted)
-                self.assertFalse(drop_event.ignored)
+                drop_event.acceptProposedAction.assert_called_once_with()
+                drop_event.ignore.assert_not_called()
                 read_detector_image.assert_called_once_with(str(osc_path))
                 self.assertEqual(viewer.filename, str(osc_path))
                 self.assertIn(osc_path.name, viewer.windowTitle())

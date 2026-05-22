@@ -90,6 +90,9 @@ Maintainer and agent-facing guidance is split into focused documents:
   loader path. Invalid drops, multiple files, folders, remote URLs, and busy
   load/convert states are rejected. Drag hover validation avoids filesystem
   checks; existence is checked only when the file is dropped.
+- **Review follow-up status:** drag/drop review findings are addressed. The
+  performance-sensitive hover path still avoids filesystem checks, and the
+  duplicated smoke-test drop-event fake was replaced with a one-off mock.
 - **Bug/error status:** packaging license metadata is normalized, the stale
   viewer-image placeholder was removed, accidental archive and credential files
   are ignored, Python support metadata now matches the codebase, and CI scans
