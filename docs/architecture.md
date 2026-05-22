@@ -52,7 +52,7 @@ the change is intentional and covered by tests or validation notes.
 
 `OSC_Reader/OSC_Viewer.py` is the main PySide6/pyqtgraph GUI:
 
-- file loading through the shared detector loader,
+- file loading through the shared detector loader, including `.osc` drag-and-drop replacement,
 - detector, `phi/2theta`, and `q-space` displays,
 - beam-center selection,
 - ROI drawing and profile comparison,
@@ -118,6 +118,20 @@ Architecture decisions are tracked as ADRs in `docs/decisions/`.
 
 - [0001: Python Support and Validation Gate](decisions/0001-python-support-and-validation.md)
 - [0002: Agent Guardrails and Repository Governance](decisions/0002-agent-guardrails-and-repository-governance.md)
+
+### 2026-05-22: Viewer `.osc` drag-and-drop replacement
+
+Status: accepted.
+
+Decision: support replacing the current detector image by dropping one local
+`.osc` file onto the open Qt viewer. The implementation reuses the existing
+viewer loader path, rejects unsupported drop payloads, and avoids filesystem
+checks during drag hover so the UI thread is not tied to repeated disk or
+OneDrive metadata lookups. File existence is checked on drop.
+
+Migration and rollback: no detector data, cache, packaging, or public Python
+API migration is required. Rollback is reverting the viewer change or
+installing a previous package build.
 
 ### 2026-05-11: Agent-readiness tooling and Python support
 

@@ -85,6 +85,11 @@ Maintainer and agent-facing guidance is split into focused documents:
   pre-commit hooks, advisory type checking, coverage, offscreen viewer smoke
   testing, governance files, and CI are documented and locally verified. The
   guardrail feature is complete for this change set.
+- **Desktop viewer feature:** dropping one local `.osc` file onto the open
+  Qt viewer replaces the currently loaded detector image through the existing
+  loader path. Invalid drops, multiple files, folders, remote URLs, and busy
+  load/convert states are rejected. Drag hover validation avoids filesystem
+  checks; existence is checked only when the file is dropped.
 - **Bug/error status:** packaging license metadata is normalized, the stale
   viewer-image placeholder was removed, accidental archive and credential files
   are ignored, Python support metadata now matches the codebase, and CI scans
@@ -95,8 +100,8 @@ Maintainer and agent-facing guidance is split into focused documents:
 - **Migration status:** Python 3.8 and 3.9 are retired; use Python 3.10 or
   newer. The contributor workflow now prefers `python scripts/validate.py`,
   while the underlying raw commands remain documented and supported. Existing
-  viewer cache files do not need manual migration, and no public Python API is
-  deprecated by the guardrail change.
+  viewer cache files do not need manual migration. The `.osc` drag-and-drop
+  viewer feature adds UI behavior only; no public Python API is deprecated.
 - **Shipping status:** this is a local package and desktop app, not a hosted
   service. Release readiness means tests, compile check, Ruff, mypy, whitespace
   check, secret scan, pre-commit hooks, and package build pass. Rollback is
@@ -366,7 +371,7 @@ Start the viewer with the bundled batch file:
 Run_OSC_Viewer.bat
 ```
 
-Or drag a detector image onto `Run_OSC_Viewer.bat`.
+Or drag a detector image onto `Run_OSC_Viewer.bat` to launch the viewer.
 
 Register `.osc` files to open with the viewer for the current Windows user:
 
@@ -393,6 +398,7 @@ The window is organized into four main regions:
 | Control | Shortcut | Purpose |
 | --- | --- | --- |
 | `Open Image` | `Ctrl+O` | Open a detector image through the shared file loader |
+| Drop `.osc` file | - | Replace the current detector image by dropping one local `.osc` file onto the open viewer |
 | `Save Image` | `Ctrl+S` | Save the rendered main image plot |
 | `Reset View` | `R` | Reset the current image view to full extent |
 
@@ -961,10 +967,11 @@ It is not a deployable web application, and the repository does not contain
 Docker, Kubernetes, PaaS, or service deployment configuration.
 
 Current viewer-fix status: detector reset, log display hardening, negative
-intensity scaling, and stale sampling-cache handling are fixed and covered by
-automated tests. Rollback for an internal wheel or source distribution is to
-install the previous package build or revert the corresponding git commits; no
-database, server, or user data migration is involved.
+intensity scaling, stale sampling-cache handling, and open-window `.osc`
+drag-and-drop replacement are fixed and covered by automated tests. Rollback
+for an internal wheel or source distribution is to install the previous package
+build or revert the corresponding git commits; no database, server, or user
+data migration is involved.
 
 ### Build a distribution
 

@@ -710,6 +710,7 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
         super().__init__()
         self.setWindowTitle("OSC Reader (High FPS Viewer)")
         self.resize(1680, 1020)
+        self.setAcceptDrops(True)
         self._apply_always_on_top()
 
         self.filename = None
@@ -2009,6 +2010,7 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
         self._apply_window_style()
 
         central = QtWidgets.QWidget()
+        self._install_osc_drop_target(central)
         main_layout = QtWidgets.QVBoxLayout(central)
         main_layout.setContentsMargins(14, 14, 14, 8)
         main_layout.setSpacing(10)
@@ -2265,6 +2267,8 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
 
         self.main_display_stack = QtWidgets.QStackedWidget()
         self.graphics = pg.GraphicsLayoutWidget()
+        self._install_osc_drop_target(self.main_display_stack)
+        self._install_osc_drop_target(self.graphics)
         self.graphics.ci.layout.setColumnStretchFactor(0, 1)
         self.graphics.ci.layout.setColumnStretchFactor(1, 5)
         self.graphics.ci.layout.setColumnStretchFactor(2, 1)
@@ -2935,6 +2939,73 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
         )
         if selected:
             self.load_file(selected)
+
+    def _osc_drop_path_from_mime_data(self, mime_data, *, require_existing=True):
+        if (
+            self._loading
+            or self._converting
+            or mime_data is None
+            or not mime_data.hasUrls()
+        ):
+            return None
+
+        urls = mime_data.urls()
+        if len(urls) != 1:
+            return None
+
+        url = urls[0]
+        if not url.isLocalFile():
+            return None
+
+        path = Path(url.toLocalFile())
+        if path.suffix.lower() != ".osc":
+            return None
+        if require_existing and not path.is_file():
+            return None
+
+        return str(path)
+
+    def _install_osc_drop_target(self, widget):
+        widget.setAcceptDrops(True)
+        widget.installEventFilter(self)
+
+    def _accept_osc_drop_event(self, event, *, require_existing=True):
+        path = self._osc_drop_path_from_mime_data(
+            event.mimeData(),
+            require_existing=require_existing,
+        )
+        if path is None:
+            event.ignore()
+            return None
+
+        event.acceptProposedAction()
+        return path
+
+    def dragEnterEvent(self, event):
+        self._accept_osc_drop_event(event, require_existing=False)
+
+    def dragMoveEvent(self, event):
+        self._accept_osc_drop_event(event, require_existing=False)
+
+    def dropEvent(self, event):
+        path = self._accept_osc_drop_event(event)
+        if path is not None:
+            self.load_file(path)
+
+    def eventFilter(self, watched, event):
+        event_type = event.type()
+        if event_type not in (
+            QtCore.QEvent.Type.DragEnter,
+            QtCore.QEvent.Type.DragMove,
+            QtCore.QEvent.Type.Drop,
+        ):
+            return super().eventFilter(watched, event)
+
+        require_existing = event_type == QtCore.QEvent.Type.Drop
+        path = self._accept_osc_drop_event(event, require_existing=require_existing)
+        if event_type == QtCore.QEvent.Type.Drop and path is not None:
+            self.load_file(path)
+        return True
 
     def load_file(self, filename):
         if self._converting:

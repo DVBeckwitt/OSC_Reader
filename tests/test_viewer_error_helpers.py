@@ -1,4 +1,6 @@
 import os
+from pathlib import Path
+import tempfile
 import unittest
 import warnings
 from dataclasses import replace
@@ -10,6 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from OSC_Reader.OSC_Viewer import (
     OSCViewerWindow,
+    QtCore,
     QtWidgets,
     _default_image_levels,
     _merge_angle_error_result,
@@ -59,6 +62,31 @@ class ViewerErrorHelperTests(unittest.TestCase):
             radial_label_sigma_deg=np.zeros(shape, dtype=np.float64),
             azimuthal_label_sigma_deg=np.zeros(shape, dtype=np.float64),
         )
+
+    @staticmethod
+    def _mime_data_for_local_paths(*paths):
+        mime_data = QtCore.QMimeData()
+        mime_data.setUrls([QtCore.QUrl.fromLocalFile(str(path)) for path in paths])
+        return mime_data
+
+    class _FakeDropEvent:
+        def __init__(self, mime_data, event_type=None):
+            self._mime_data = mime_data
+            self._event_type = event_type
+            self.accepted = False
+            self.ignored = False
+
+        def type(self):
+            return self._event_type
+
+        def mimeData(self):
+            return self._mime_data
+
+        def acceptProposedAction(self):
+            self.accepted = True
+
+        def ignore(self):
+            self.ignored = True
 
     def _assert_converted_view_preserves_negative_display(self, viewer):
         image_display = viewer._image_display_data()
@@ -705,6 +733,189 @@ class ViewerErrorHelperTests(unittest.TestCase):
         finally:
             viewer.close()
             self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_osc_drop_path_accepts_single_local_osc_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            osc_path = Path(tmpdir) / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                mime_data = self._mime_data_for_local_paths(osc_path)
+
+                self.assertEqual(
+                    viewer._osc_drop_path_from_mime_data(mime_data),
+                    str(osc_path),
+                )
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_osc_drop_path_rejects_unsupported_payloads(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            osc_path = root / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+            second_osc_path = root / "second.osc"
+            second_osc_path.write_bytes(b"placeholder")
+            tif_path = root / "replacement.tif"
+            tif_path.write_bytes(b"placeholder")
+            folder_path = root / "folder.osc"
+            folder_path.mkdir()
+            missing_path = root / "missing.osc"
+
+            remote_mime_data = QtCore.QMimeData()
+            remote_mime_data.setUrls([QtCore.QUrl("https://example.com/replacement.osc")])
+
+            plain_text_mime_data = QtCore.QMimeData()
+            plain_text_mime_data.setText(str(osc_path))
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                unsupported_payloads = [
+                    ("non-osc file", self._mime_data_for_local_paths(tif_path)),
+                    ("directory", self._mime_data_for_local_paths(folder_path)),
+                    ("missing file", self._mime_data_for_local_paths(missing_path)),
+                    (
+                        "multiple urls",
+                        self._mime_data_for_local_paths(osc_path, second_osc_path),
+                    ),
+                    ("remote url", remote_mime_data),
+                    ("plain text path", plain_text_mime_data),
+                ]
+
+                for label, mime_data in unsupported_payloads:
+                    with self.subTest(payload=label):
+                        self.assertIsNone(
+                            viewer._osc_drop_path_from_mime_data(mime_data)
+                        )
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_osc_drop_path_rejects_busy_viewer(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            osc_path = Path(tmpdir) / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+            mime_data = self._mime_data_for_local_paths(osc_path)
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                viewer._loading = True
+                self.assertIsNone(viewer._osc_drop_path_from_mime_data(mime_data))
+
+                viewer._loading = False
+                viewer._converting = True
+                self.assertIsNone(viewer._osc_drop_path_from_mime_data(mime_data))
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_viewer_accepts_drop_events(self):
+        viewer = OSCViewerWindow(filename=None)
+        try:
+            self.assertTrue(viewer.acceptDrops())
+            self.assertTrue(viewer.centralWidget().acceptDrops())
+            self.assertTrue(viewer.main_display_stack.acceptDrops())
+            self.assertTrue(viewer.graphics.acceptDrops())
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_drag_events_accept_only_valid_osc_file_drops(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            osc_path = Path(tmpdir) / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+            tif_path = Path(tmpdir) / "replacement.tif"
+            tif_path.write_bytes(b"placeholder")
+            missing_osc_path = Path(tmpdir) / "missing.osc"
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                drag_enter = self._FakeDropEvent(self._mime_data_for_local_paths(osc_path))
+                viewer.dragEnterEvent(drag_enter)
+                self.assertTrue(drag_enter.accepted)
+                self.assertFalse(drag_enter.ignored)
+
+                drag_move = self._FakeDropEvent(self._mime_data_for_local_paths(osc_path))
+                viewer.dragMoveEvent(drag_move)
+                self.assertTrue(drag_move.accepted)
+                self.assertFalse(drag_move.ignored)
+
+                missing_file_drag = self._FakeDropEvent(
+                    self._mime_data_for_local_paths(missing_osc_path)
+                )
+                viewer.dragMoveEvent(missing_file_drag)
+                self.assertTrue(missing_file_drag.accepted)
+                self.assertFalse(missing_file_drag.ignored)
+
+                invalid_drag_enter = self._FakeDropEvent(
+                    self._mime_data_for_local_paths(tif_path)
+                )
+                viewer.dragEnterEvent(invalid_drag_enter)
+                self.assertFalse(invalid_drag_enter.accepted)
+                self.assertTrue(invalid_drag_enter.ignored)
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_drop_event_loads_valid_osc_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            osc_path = Path(tmpdir) / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+            tif_path = Path(tmpdir) / "replacement.tif"
+            tif_path.write_bytes(b"placeholder")
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                valid_drop = self._FakeDropEvent(self._mime_data_for_local_paths(osc_path))
+                with mock.patch.object(viewer, "load_file") as load_file:
+                    viewer.dropEvent(valid_drop)
+
+                self.assertTrue(valid_drop.accepted)
+                self.assertFalse(valid_drop.ignored)
+                load_file.assert_called_once_with(str(osc_path))
+
+                invalid_drop = self._FakeDropEvent(self._mime_data_for_local_paths(tif_path))
+                with mock.patch.object(viewer, "load_file") as load_file:
+                    viewer.dropEvent(invalid_drop)
+
+                self.assertFalse(invalid_drop.accepted)
+                self.assertTrue(invalid_drop.ignored)
+                load_file.assert_not_called()
+            finally:
+                viewer.close()
+                self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_event_filter_routes_display_widget_drop_events(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            osc_path = Path(tmpdir) / "replacement.osc"
+            osc_path.write_bytes(b"placeholder")
+            drop_type = QtCore.QEvent.Type.Drop
+
+            viewer = OSCViewerWindow(filename=None)
+            try:
+                drop_event = self._FakeDropEvent(
+                    self._mime_data_for_local_paths(osc_path),
+                    event_type=drop_type,
+                )
+                with mock.patch.object(viewer, "load_file") as load_file:
+                    handled = viewer.eventFilter(viewer.graphics, drop_event)
+
+                self.assertTrue(handled)
+                self.assertTrue(drop_event.accepted)
+                self.assertFalse(drop_event.ignored)
+                load_file.assert_called_once_with(str(osc_path))
+            finally:
+                viewer.close()
+                self._app.processEvents()
 
     @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
     def test_cached_log_state_survives_loading_data(self):

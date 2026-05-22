@@ -64,12 +64,14 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
 
 1. Launch the viewer with `python -m OSC_Reader.OSC_Viewer`.
 2. Open a representative detector image.
-3. Verify `Detector`, `phi/2theta`, and `q-space` view switching.
-4. Verify `Reset View` shows the full detector frame.
-5. Toggle image and profile log controls.
-6. Pick a beam center and confirm converted views refresh.
-7. Draw, move, resize, and delete at least one ROI in `phi/2theta` view.
-8. Save the main image and ROI figure when relevant.
+3. Drop a local `.osc` file onto the open viewer and confirm it replaces the
+   current image.
+4. Verify `Detector`, `phi/2theta`, and `q-space` view switching.
+5. Verify `Reset View` shows the full detector frame.
+6. Toggle image and profile log controls.
+7. Pick a beam center and confirm converted views refresh.
+8. Draw, move, resize, and delete at least one ROI in `phi/2theta` view.
+9. Save the main image and ROI figure when relevant.
 
 ## Pull Request Checklist
 
@@ -98,7 +100,9 @@ source distribution, or to revert the responsible git commit. No user data
 migration is required for the current documentation, tooling, or viewer-fix
 status. The validation workflow migration is advisory: contributors should use
 `python scripts\validate.py`, but the raw commands remain documented and valid.
-No public Python API is deprecated by this guardrail work.
+Open-window `.osc` drag-and-drop replacement is a viewer-only feature and does
+not require cache, data, or Python API migration. No public Python API is
+deprecated by this guardrail or viewer drop work.
 
 ## Review Expectations
 
