@@ -15,6 +15,8 @@ main use cases are:
 - opening detector frames interactively,
 - exporting detector data to `.asc` or preview `.jpg`,
 - converting detector images into `φ/2θ` and `q-space` views,
+- running headless grazing-incidence `alpha_f` diagnostics for incident-angle
+  series,
 - selecting one or more ROIs in angle space and comparing integrated profiles,
 - scripting the same workflows from Python.
 
@@ -26,6 +28,8 @@ main use cases are:
 - High-FPS Qt viewer with detector, `φ/2θ`, and `q-space` views.
 - Interactive beam-center picking with local peak snapping.
 - Exact detector-to-angle-space rebinning with a numba-backed fast path.
+- Headless grazing-incidence coordinate maps, `alpha_f` profiles, and series
+  residual scoring.
 - Multi-ROI angle-space comparison with peak-centered profile overlays.
 - Optional diffraction-analysis helpers for pyFAI integration, plotting, and
   peak fitting.
@@ -90,9 +94,17 @@ Maintainer and agent-facing guidance is split into focused documents:
   loader path. Invalid drops, multiple files, folders, remote URLs, and busy
   load/convert states are rejected. Drag hover validation avoids filesystem
   checks; existence is checked only when the file is dropped.
+- **Grazing-incidence feature:** headless detector-pixel maps, `alpha_f`
+  profiles, `alpha_f/q_y` maps, peak extraction, and incident-angle series
+  scoring are implemented in `OSC_Reader.grazing_incidence`. The CSV tracker
+  writes auditable per-row diagnostics for `.osc`, FabIO-supported detector
+  formats, and `.npy` arrays. This feature is headless; no Qt GI viewer mode
+  is implemented.
 - **Review follow-up status:** drag/drop review findings are addressed. The
   performance-sensitive hover path still avoids filesystem checks, and the
-  duplicated smoke-test drop-event fake was replaced with a one-off mock.
+  duplicated smoke-test drop-event fake was replaced with a one-off mock. GI
+  review findings for nonfinite angle inputs, relative CSV paths, all-empty
+  batch failure, and the unused `eta_tolerance` interface are addressed.
 - **Bug/error status:** packaging license metadata is normalized, the stale
   viewer-image placeholder was removed, accidental archive and credential files
   are ignored, Python support metadata now matches the codebase, and CI scans
@@ -100,12 +112,17 @@ Maintainer and agent-facing guidance is split into focused documents:
   Optional Gitleaks configuration is available for maintainers who run that
   tool locally. Main viewer image saves now write the rendered image buffer
   directly, without crosshair, beam-center, ROI, mouse, or plot overlays.
-  Detector I/O, conversion, and public Python API behavior are unchanged.
+  GI geometry rejects nonfinite numeric inputs, empty support remains visible
+  as `NaN`, and the tracker refuses to report success when no usable peaks are
+  found unless `--allow-empty-result` is explicitly passed. Existing detector
+  I/O, angle-space conversion, and viewer behavior are unchanged.
 - **Migration status:** Python 3.8 and 3.9 are retired; use Python 3.10 or
   newer. The contributor workflow now prefers `python scripts/validate.py`,
   while the underlying raw commands remain documented and supported. Existing
   viewer cache files do not need manual migration. The `.osc` drag-and-drop
-  viewer feature adds UI behavior only; no public Python API is deprecated.
+  viewer feature adds UI behavior only. The GI feature is additive; the unused
+  pre-release `eta_tolerance_deg` option was removed before shipping, so no
+  released API migration is required.
 - **Shipping status:** this is a local package and desktop app, not a hosted
   service. Release readiness means tests, compile check, Ruff, mypy, whitespace
   check, secret scan, pre-commit hooks, and package build pass. Rollback is
@@ -130,6 +147,7 @@ OSC_Reader/
 |   |-- image_import.py      # Unified detector-image loader (.osc + FabIO formats)
 |   |-- OSC_Viewer.py        # Main PySide6/pyqtgraph desktop viewer
 |   |-- angle_space.py       # Exact detector -> φ/2θ and q-space helpers
+|   |-- grazing_incidence.py # Headless alpha_f/qy grazing-incidence diagnostics
 |   |-- tools.py             # Optional diffraction and plotting utilities
 |   |-- peak_analysis.py     # Optional lmfit-based peak-fitting helpers
 |   `-- viewer.py            # Legacy matplotlib-based interactive viewer
@@ -660,6 +678,88 @@ print(q_result.qr.shape, q_result.qz.shape, q_result.intensity.shape)
 - `qz`
 - `intensity`
 
+### Grazing-incidence diagnostic API
+
+`OSC_Reader.grazing_incidence` provides headless detector-pixel maps and
+incident-angle series tracking for grazing-incidence diagnostics. It is separate
+from the Qt viewer; no `GI` viewer mode is currently implemented.
+
+```python
+import numpy as np
+from OSC_Reader import load_detector_image
+from OSC_Reader.grazing_incidence import (
+    GrazingIncidenceGeometry,
+    detector_to_gi_coordinates,
+    expected_gi_feature_positions,
+    find_alpha_profile_peak,
+    integrate_alpha_profile,
+)
+
+image = load_detector_image("PbI2_1deg.osc").data
+geometry = GrazingIncidenceGeometry(
+    pixel_size_mm=0.1,
+    distance_mm=75.0,
+    center_row_px=1024.5,
+    center_col_px=1024.5,
+    wavelength_angstrom=1.5406,
+    vertical_direction="up",
+    horizontal_direction="right",
+)
+coords = detector_to_gi_coordinates(image, geometry, incident_angle_deg=1.0)
+profile = integrate_alpha_profile(
+    image,
+    coords,
+    alpha_f_bins=np.linspace(-1.0, 3.0, 1601),
+    q_parallel_abs_max=0.02,
+)
+peak = find_alpha_profile_peak(profile, incident_angle_deg=1.0)
+expected = expected_gi_feature_positions(
+    incident_angle_deg=1.0,
+    critical_angle_deg=0.321,
+    distance_mm=75.0,
+)
+print(peak.alpha_f_peak_deg, peak.eta_peak_deg)
+print(expected["exit_critical_yoneda"])
+```
+
+Important conventions:
+
+- Pixel `(0, 0)` has center coordinate `(0.5, 0.5)`, and beam centers use the
+  same pixel-center coordinate system.
+- `qy_inv_angstrom` is the signed detector-horizontal in-plane component.
+  `q_parallel_abs_inv_angstrom` is the nonnegative full in-plane magnitude.
+- Empty or zero-support bins produce `NaN` intensity and retain
+  `sum_signal`, `sum_normalization`, and `count` for support diagnostics.
+- For PbI2 with `critical_angle_deg=0.321`, the expected diagnostic lines are
+  horizon `eta=alpha_i`, Yoneda `eta=alpha_i+0.321`, and specular
+  `eta=2*alpha_i`.
+
+For a CSV incident-angle series:
+
+```bash
+python scripts/track_gi_series.py \
+  --input series.csv \
+  --output gi_tracking.csv \
+  --pixel-size-mm 0.1 \
+  --distance-mm 75.0 \
+  --center-row-px 1024.5 \
+  --center-col-px 1024.5 \
+  --critical-angle-deg 0.321
+```
+
+Required CSV columns are `path` and `incident_angle_deg`. Relative `path`
+values are resolved from the input CSV directory. Optional columns
+include `material`, `center_row_px`, and `center_col_px`; per-row beam centers
+override the global CLI values. `.npy` arrays are supported directly for simple
+array workflows and tests; other detector formats use `load_detector_image`.
+
+The output includes `alpha_i_deg`, `alpha_f_peak_deg`, `eta_peak_deg`,
+`qz_peak_inv_angstrom`, peak raw diagnostics, `n_used`, excluded-row markers,
+and residuals for specular, Yoneda/exit-critical, fixed-detector, and fixed-`qz`
+hypotheses. If every row fails or no supported peak is found, the command exits
+nonzero after writing the diagnostic table; pass `--allow-empty-result` only
+when an all-`NaN` table is an expected outcome.
+
 ### Optional diffraction-analysis helpers
 
 These are exposed lazily from `OSC_Reader.__init__`. They are available only if
@@ -853,6 +953,28 @@ q_r = \mathrm{sign}(\phi)\sqrt{(k\sin\theta\sin\phi)^2 + q_y^2}
 The final displayed `q-space` image is an averaged rebin of those samples onto
 uniform `qr` and `qz` centers.
 
+### Grazing-incidence alpha_f diagnostics
+
+The grazing-incidence path maps raw detector pixels directly to exit angle
+`alpha_f`, vertical detector angle `eta`, `q_z`, signed detector-horizontal
+`q_y`, and nonnegative `q_parallel_abs`. It uses the explicit pixel-center
+beam convention described above and is intended for distinguishing features
+that move with incident angle.
+
+The diagnostic comparisons are:
+
+```text
+alpha_f = 0              -> horizon
+alpha_f = alpha_c        -> Yoneda / exit-critical
+alpha_f = alpha_i        -> specular reflection
+eta_peak approximately constant -> detector, mask, or caking artifact
+qz_peak approximately constant  -> rod / structure-factor feature
+```
+
+The first implementation is headless and pixel-center binned. It does not add a
+Qt viewer mode and does not replace the exact `φ/2θ` splitter in
+`angle_space.py`.
+
 ### Performance behavior
 
 - The GUI targets `60 FPS` for cursor/profile updates.
@@ -885,6 +1007,7 @@ uniform `qr` and `qz` centers.
 | `python -m mypy` | Run the advisory type-checking slice |
 | `git diff --check` | Check for whitespace errors before commit |
 | `python scripts/secret_scan.py` | Scan tracked and untracked text files for common secret patterns |
+| `python scripts/track_gi_series.py --input series.csv --output gi_tracking.csv ...` | Track grazing-incidence `alpha_f` peaks across an incident-angle CSV |
 | `pre-commit run --all-files` | Run local pre-commit hooks across the repository |
 | `gitleaks git --config .gitleaks.toml .` | Optional Gitleaks scan when the Gitleaks binary is installed |
 | `python -m build` | Build source and wheel distributions |

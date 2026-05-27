@@ -75,6 +75,19 @@ _OPTIONAL_EXPORTS: Dict[str, Tuple[str, str]] = {
     "integrate_detector_to_cake_exact": ("angle_space", "integrate_detector_to_cake_exact"),
     "prepare_gui_phi_display": ("angle_space", "prepare_gui_phi_display"),
     "warm_angle_space_engine": ("angle_space", "warm_angle_space_engine"),
+    # Grazing-incidence module exports
+    "GrazingIncidenceCoordinates": ("grazing_incidence", "GrazingIncidenceCoordinates"),
+    "GrazingIncidenceGeometry": ("grazing_incidence", "GrazingIncidenceGeometry"),
+    "detector_to_gi_coordinates": ("grazing_incidence", "detector_to_gi_coordinates"),
+    "expected_gi_feature_positions": ("grazing_incidence", "expected_gi_feature_positions"),
+    "GIMapResult": ("grazing_incidence", "GIMapResult"),
+    "GIProfile": ("grazing_incidence", "GIProfile"),
+    "GIProfilePeak": ("grazing_incidence", "GIProfilePeak"),
+    "PeakTrackResult": ("grazing_incidence", "PeakTrackResult"),
+    "find_alpha_profile_peak": ("grazing_incidence", "find_alpha_profile_peak"),
+    "integrate_alpha_profile": ("grazing_incidence", "integrate_alpha_profile"),
+    "integrate_alpha_qy_map": ("grazing_incidence", "integrate_alpha_qy_map"),
+    "track_gi_peak_series": ("grazing_incidence", "track_gi_peak_series"),
     # Tools module exports
     "parse_poni_file": ("tools", "parse_poni_file"),
     "display": ("tools", "display"),
@@ -111,7 +124,7 @@ _OPTIONAL_EXPORTS: Dict[str, Tuple[str, str]] = {
 _OPTIONAL_SUBMODULES = {
     name for name, _ in _OPTIONAL_EXPORTS.values()
 }
-_OPTIONAL_SUBMODULES.update({"angle_space", "tools", "peak_analysis", "viewer"})
+_OPTIONAL_SUBMODULES.update({"angle_space", "grazing_incidence", "tools", "peak_analysis", "viewer"})
 
 # Import cache and error registry for optional modules.
 _module_cache: Dict[str, object] = {}

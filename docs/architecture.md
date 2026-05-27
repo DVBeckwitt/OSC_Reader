@@ -48,6 +48,29 @@ public API:
 This module is numerical infrastructure. Preserve observable API behavior unless
 the change is intentional and covered by tests or validation notes.
 
+### Grazing-incidence diagnostics
+
+`OSC_Reader/grazing_incidence.py` is a headless analysis layer for
+grazing-incidence detector images:
+
+- maps detector pixel centers to `eta`, `alpha_f`, `q_z`, signed `q_y`, and
+  nonnegative `q_parallel_abs`,
+- uses an explicit pixel-center beam convention where pixel `(0, 0)` has center
+  coordinate `(0.5, 0.5)`,
+- keeps vertical and horizontal sign conventions explicit through geometry
+  fields,
+- bins `alpha_f` profiles and `alpha_f/q_y` maps while returning
+  `intensity`, `sum_signal`, `sum_normalization`, and `count`,
+- uses `NaN` intensity for zero-support bins so support gaps are visible,
+- validates geometry and model angles as finite values before computing maps or
+  residuals,
+- scores incident-angle peak series against specular, Yoneda/exit-critical,
+  fixed-detector, and fixed-`q_z` hypotheses, returning `unknown` when the
+  residuals do not meet configured classification thresholds.
+
+This module intentionally does not modify the Qt viewer and does not replace
+the exact `phi/2theta` splitter in `angle_space.py`.
+
 ### Desktop viewer
 
 `OSC_Reader/OSC_Viewer.py` is the main PySide6/pyqtgraph GUI:
@@ -87,9 +110,14 @@ reviewed validation fixtures.
 The local command interface is intentionally small. `python scripts/validate.py`
 is the one-command validation entrypoint for contributors and agents, and the
 raw `python -m ...`, `git diff --check`, and secret-scan commands remain listed
-in `CONTRIBUTING.md` for transparency. CI mirrors those gates directly where it
-needs pull-request-aware behavior. This is an additive workflow migration, not
-a deprecation of the raw commands or any public Python package interface.
+in `CONTRIBUTING.md` for transparency. `python scripts/track_gi_series.py` is a
+focused analysis entrypoint for CSV-driven grazing-incidence peak tracking. The
+tracker resolves relative detector paths from the CSV file directory, records
+row-level errors in its output, and returns nonzero for all-empty results unless
+the caller passes `--allow-empty-result`. CI mirrors validation gates directly
+where it needs pull-request-aware behavior. This is an additive workflow
+migration, not a deprecation of the raw commands or any released public Python
+package interface.
 
 ## Governance Surface
 
