@@ -164,7 +164,7 @@ class ViewerErrorHelperTests(unittest.TestCase):
 
         self.assertEqual((low, high), (0.0, 1.0))
 
-    def test_default_log_image_levels_keep_zero_lower_bound(self):
+    def test_default_log_image_levels_cover_finite_transformed_range(self):
         values = np.array([-3.0, -2.0, 0.5, 20.0], dtype=np.float64)
 
         low, high = _default_image_levels(
@@ -173,7 +173,7 @@ class ViewerErrorHelperTests(unittest.TestCase):
             favor_low_intensity=False,
         )
 
-        self.assertEqual(low, 0.0)
+        self.assertEqual(low, -3.0)
         self.assertEqual(high, 0.5)
 
     def test_default_log_image_levels_fall_back_to_zero_when_only_sentinel_remains(self):
@@ -186,6 +186,56 @@ class ViewerErrorHelperTests(unittest.TestCase):
         )
 
         self.assertEqual((low, high), (0.0, 1.0))
+
+    def test_default_log_image_levels_preserve_isolated_high_pixel(self):
+        values = np.concatenate(
+            (
+                np.linspace(0.0, 4.0, 1000, dtype=np.float64),
+                np.array([12.0], dtype=np.float64),
+            )
+        )
+
+        low, high = _default_image_levels(
+            values,
+            log_enabled=True,
+            favor_low_intensity=False,
+        )
+
+        self.assertEqual(low, 0.0)
+        self.assertEqual(high, 12.0)
+
+    def test_default_log_image_levels_cover_sparse_dynamic_range(self):
+        values = np.concatenate(
+            (
+                np.full(1000, -3.0, dtype=np.float64),
+                np.array([12.0], dtype=np.float64),
+            )
+        )
+
+        low, high = _default_image_levels(
+            values,
+            log_enabled=True,
+            favor_low_intensity=False,
+        )
+
+        self.assertEqual((low, high), (-3.0, 12.0))
+
+    def test_default_log_image_levels_cover_detector_dynamic_range(self):
+        values = np.concatenate(
+            (
+                np.linspace(np.log10(11.0), np.log10(156.0), 1000),
+                np.array([np.log10(1_048_510.0)], dtype=np.float64),
+            )
+        )
+
+        low, high = _default_image_levels(
+            values,
+            log_enabled=True,
+            favor_low_intensity=False,
+        )
+
+        self.assertAlmostEqual(low, np.log10(11.0))
+        self.assertAlmostEqual(high, np.log10(1_048_510.0))
 
     def test_intensity_sem_merge_does_not_force_coordinate_stats(self):
         base_result = self._base_result()
@@ -672,13 +722,15 @@ class ViewerErrorHelperTests(unittest.TestCase):
             image_display = viewer._image_display_data()
             levels = viewer.image_item.getLevels()
             self.assertEqual(float(image_display[0, 0]), 20.0)
-            self.assertLess(float(levels[1]), 20.0)
+            self.assertAlmostEqual(float(np.max(image_display[image_display != 20.0])), 1.0)
+            self.assertAlmostEqual(float(levels[0]), 0.0)
+            self.assertAlmostEqual(float(levels[1]), 1.0)
         finally:
             viewer.close()
             self._app.processEvents()
 
     @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
-    def test_image_log_view_levels_keep_zero_lower_bound(self):
+    def test_image_log_view_levels_cover_transformed_data_range(self):
         viewer = OSCViewerWindow(filename=None)
         try:
             detector = np.array(
@@ -698,8 +750,110 @@ class ViewerErrorHelperTests(unittest.TestCase):
                 np.isfinite(image_display) & (image_display != 20.0)
             ]
             levels = viewer.image_item.getLevels()
-            self.assertEqual(float(levels[0]), 0.0)
+            self.assertLessEqual(float(levels[0]), float(np.min(finite_display)))
             self.assertGreaterEqual(float(levels[1]), float(np.max(finite_display)))
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_image_log_view_lifts_weak_counts_without_clipping_peak(self):
+        viewer = OSCViewerWindow(filename=None)
+        try:
+            detector = np.array(
+                [
+                    [11.0, 156.0],
+                    [48_736.0, 1_048_512.0],
+                ],
+                dtype=np.float64,
+            )
+            viewer.set_data(detector)
+            self._app.processEvents()
+
+            image_display = viewer._image_display_data()
+            log_min = np.log10(11.0)
+            log_max = np.log10(1_048_512.0)
+            linear_log_position = (np.log10(156.0) - log_min) / (
+                log_max - log_min
+            )
+
+            self.assertAlmostEqual(float(image_display[0, 0]), 0.0)
+            self.assertAlmostEqual(float(image_display[1, 1]), 1.0)
+            self.assertAlmostEqual(
+                float(image_display[0, 1]),
+                float(np.sqrt(linear_log_position)),
+            )
+            self.assertGreater(float(image_display[0, 1]), linear_log_position)
+            self.assertEqual(float(viewer.data[0, 1]), 156.0)
+            self.assertTrue(viewer.image_log_enabled)
+            levels = viewer.image_item.getLevels()
+            self.assertAlmostEqual(float(levels[0]), 0.0)
+            self.assertAlmostEqual(float(levels[1]), 1.0)
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_image_log_view_centers_constant_positive_image(self):
+        viewer = OSCViewerWindow(filename=None)
+        try:
+            detector = np.full((2, 2), 13.0, dtype=np.float64)
+            viewer.set_data(detector)
+            self._app.processEvents()
+
+            image_display = viewer._image_display_data()
+            levels = viewer.image_item.getLevels()
+            np.testing.assert_allclose(image_display, 0.5)
+            np.testing.assert_allclose(viewer.data, 13.0)
+            self.assertAlmostEqual(float(levels[0]), 0.0)
+            self.assertAlmostEqual(float(levels[1]), 1.0)
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_image_log_view_normalizes_from_the_visible_log_floor(self):
+        viewer = OSCViewerWindow(filename=None)
+        try:
+            detector = np.array(
+                [[1.0e-9, viewer.LOG_EPS], [1.0e-2, 1.0]],
+                dtype=np.float64,
+            )
+            viewer.set_data(detector)
+            self._app.processEvents()
+
+            image_display = viewer._image_display_data()
+            self.assertAlmostEqual(float(image_display[0, 0]), 0.0)
+            self.assertAlmostEqual(float(image_display[0, 1]), 0.0)
+            self.assertAlmostEqual(float(image_display[1, 1]), 1.0)
+            levels = viewer.image_item.getLevels()
+            self.assertAlmostEqual(float(levels[0]), 0.0)
+            self.assertAlmostEqual(float(levels[1]), 1.0)
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_image_log_view_preserves_near_constant_count_contrast(self):
+        viewer = OSCViewerWindow(filename=None)
+        try:
+            detector = np.array(
+                [[100_000.0, 100_001.0], [100_000.0, 100_001.0]],
+                dtype=np.float64,
+            )
+            viewer.set_data(detector)
+            self._app.processEvents()
+
+            image_display = viewer._image_display_data()
+            self.assertAlmostEqual(float(image_display[0, 0]), 0.0)
+            self.assertAlmostEqual(float(image_display[0, 1]), 1.0)
+            self.assertGreater(
+                float(image_display[0, 1]),
+                float(image_display[0, 0]),
+            )
+            levels = viewer.image_item.getLevels()
+            self.assertAlmostEqual(float(levels[0]), 0.0)
+            self.assertAlmostEqual(float(levels[1]), 1.0)
         finally:
             viewer.close()
             self._app.processEvents()
@@ -959,6 +1113,50 @@ class ViewerErrorHelperTests(unittest.TestCase):
             finally:
                 viewer.close()
                 self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_imported_image_defaults_intensity_to_log_view(self):
+        with mock.patch("OSC_Reader.OSC_Viewer._load_viewer_cache", return_value={}):
+            viewer = OSCViewerWindow(filename=None)
+        try:
+            viewer.set_data(
+                np.array([[0.0, 1.0], [10.0, 100.0]], dtype=np.float64)
+            )
+            self._app.processEvents()
+
+            self.assertTrue(viewer.image_log_button.isChecked())
+            self.assertTrue(viewer.image_log_enabled)
+        finally:
+            viewer.close()
+            self._app.processEvents()
+
+    @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
+    def test_imported_image_enables_log_view_over_cached_linear_mode(self):
+        cache_state = {
+            "viewer": {
+                "profiles": {
+                    "image_log_enabled": False,
+                },
+            },
+        }
+        with mock.patch(
+            "OSC_Reader.OSC_Viewer._load_viewer_cache",
+            return_value=cache_state,
+        ):
+            viewer = OSCViewerWindow(filename=None)
+        try:
+            self.assertFalse(viewer.image_log_enabled)
+
+            viewer.set_data(
+                np.array([[0.0, 1.0], [10.0, 100.0]], dtype=np.float64)
+            )
+            self._app.processEvents()
+
+            self.assertTrue(viewer.image_log_button.isChecked())
+            self.assertTrue(viewer.image_log_enabled)
+        finally:
+            viewer.close()
+            self._app.processEvents()
 
     @unittest.skipIf(QtWidgets is None, "Qt viewer stack unavailable")
     def test_cached_log_state_survives_loading_data(self):

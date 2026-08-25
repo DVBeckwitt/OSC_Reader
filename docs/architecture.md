@@ -77,6 +77,8 @@ the exact `phi/2theta` splitter in `angle_space.py`.
 
 - file loading through the shared detector loader, including `.osc` drag-and-drop replacement,
 - detector, `phi/2theta`, and `q-space` displays,
+- display-only logarithmic detector normalization with a weak-signal contrast
+  stretch that preserves raw counts for analysis,
 - clean main-image export without viewer overlays,
 - beam-center selection,
 - ROI drawing and profile comparison,

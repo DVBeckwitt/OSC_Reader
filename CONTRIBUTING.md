@@ -68,7 +68,9 @@ Run these when changing `OSC_Reader/OSC_Viewer.py`,
    current image.
 4. Verify `Detector`, `phi/2theta`, and `q-space` view switching.
 5. Verify `Reset View` shows the full detector frame.
-6. Toggle image and profile log controls.
+6. Confirm each newly opened detector image starts in `Image Log View`, then
+   toggle the image and profile log controls. In log view, verify weak features
+   remain visible without clipping the strongest peak.
 7. Pick a beam center and confirm converted views refresh.
 8. Draw, move, resize, and delete at least one ROI in `phi/2theta` view.
 9. Save the main image and confirm it excludes crosshair, beam-center, ROI, and

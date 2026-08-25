@@ -187,10 +187,11 @@ def _default_image_levels(image, *, log_enabled=False, favor_low_intensity=False
         return 0.0, 1.0
 
     if log_enabled:
-        display_min = 0.0
+        display_min = float(np.min(finite))
         display_max = float(np.max(finite))
-        if display_max <= display_min or np.isclose(display_min, display_max):
-            display_max = display_min + 1.0
+        if np.isclose(display_min, display_max):
+            display_min -= 0.5
+            display_max += 0.5
         return display_min, display_max
 
     if favor_low_intensity:
@@ -704,6 +705,7 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
     TARGET_FPS = 60.0
     MAX_PROFILE_POINTS = 800
     LOG_EPS = 1e-3
+    IMAGE_LOG_GAMMA = 0.5
     BEAM_CENTER_SEARCH_RADIUS_PX = 25
 
     def __init__(self, filename):
@@ -747,7 +749,7 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
         self.step_y = 1
         self.bottom_log_enabled = False
         self.left_log_enabled = False
-        self.image_log_enabled = False
+        self.image_log_enabled = True
         self._loading = False
         self._converting = False
         self._loader_thread = None
@@ -1576,21 +1578,50 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
                 image[negative] = _IGNORED_INTENSITY_SENTINEL
         if not self.image_log_enabled:
             return image
-        finite_positive = image[
+        finite_positive_mask = (
             np.isfinite(image)
             & (image > 0.0)
             & (image != _IGNORED_INTENSITY_SENTINEL)
-        ]
+        )
+        finite_positive = image[finite_positive_mask]
         positive_replacement = (
             float(np.max(finite_positive)) if finite_positive.size else self.LOG_EPS
         )
-        safe_image = np.nan_to_num(
+        log_image = np.nan_to_num(
             image,
             nan=self.LOG_EPS,
             posinf=positive_replacement,
             neginf=self.LOG_EPS,
         )
-        return np.log10(np.maximum(safe_image, self.LOG_EPS))
+        np.maximum(log_image, self.LOG_EPS, out=log_image)
+        np.log10(log_image, out=log_image)
+
+        if self.current_view_mode != "detector":
+            return log_image
+
+        ignored_pixels = image == _IGNORED_INTENSITY_SENTINEL
+        if finite_positive.size:
+            log_min = float(
+                np.log10(max(float(np.min(finite_positive)), self.LOG_EPS))
+            )
+            log_max = float(
+                np.log10(max(float(np.max(finite_positive)), self.LOG_EPS))
+            )
+            log_span = log_max - log_min
+            if log_span > 0.0:
+                # Preserve the full log range, then lift weak features within it.
+                log_image -= log_min
+                log_image /= log_span
+                np.clip(log_image, 0.0, 1.0, out=log_image)
+                np.power(log_image, self.IMAGE_LOG_GAMMA, out=log_image)
+            else:
+                log_image.fill(0.0)
+                log_image[finite_positive_mask | np.isposinf(image)] = 0.5
+        else:
+            log_image.fill(0.0)
+
+        log_image[ignored_pixels] = np.log10(_IGNORED_INTENSITY_SENTINEL)
+        return log_image
 
     def _refresh_image_display(self):
         if self.data is None:
@@ -1848,11 +1879,12 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
                     display.get("angle_display_mode"),
                 )
 
+            profile_state = profiles if isinstance(profiles, dict) else {}
+            self._set_toggle_checked(
+                self.image_log_button,
+                profile_state.get("image_log_enabled", True),
+            )
             if isinstance(profiles, dict):
-                self._set_toggle_checked(
-                    self.image_log_button,
-                    profiles.get("image_log_enabled", False),
-                )
                 self._set_toggle_checked(
                     self.bottom_log_button,
                     profiles.get("bottom_log_enabled", False),
@@ -2199,7 +2231,10 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
             "Image Log View",
             object_name="profileToggle",
             checkable=True,
-            tooltip="Display the main image with logarithmic intensity scaling.",
+            tooltip=(
+                "Display the full logarithmic intensity range with a "
+                "weak-signal contrast boost."
+            ),
         )
 
         settings_shelf = QtWidgets.QFrame()
@@ -3019,6 +3054,8 @@ class OSCViewerWindow(QtWidgets.QMainWindow):
         detector_data = np.asarray(data)
         if detector_data.ndim != 2:
             raise ValueError("Detector data must be a 2D array.")
+        self._set_toggle_checked(self.image_log_button, True)
+        self.image_log_enabled = True
         self._clear_roi_items()
         self._set_main_display_page("heatmap")
         self.detector_data = detector_data

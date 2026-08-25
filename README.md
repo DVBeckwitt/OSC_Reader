@@ -472,22 +472,30 @@ angle-space and `q-space` rebins:
 
 | Setting | Purpose |
 | --- | --- |
-| `Image Log View` | Render the main image with logarithmic intensity scaling |
+| `Image Log View` | Render the main image with logarithmic intensity scaling; enabled by default |
 | `Bottom Profile Log Y` | Use a log Y axis for the bottom line profile |
 | `Side Profile Log X` | Use a log X axis for the side line profile |
 
 `Image Log View` changes the rendered image intensity mapping only. It does not
-modify the underlying detector data used for conversions.
+modify the underlying detector data used for conversions. Each newly imported
+detector image starts in log mode; the toggle can switch the active image back
+to linear intensity.
 
 Viewer status: detector reset and the three log display controls are covered by
 automated regression tests. `Reset View` should show the full detector image in
 `Detector` mode, and log controls should remain stable for zero, negative,
 missing, and infinite pixel values. In `Detector` view only, negative detector
 pixels are rendered with a display-only `1e20` sentinel and ignored when the
-viewer chooses automatic color levels. `φ/2θ` and `q-space` displays keep their
-converted values intact, while the automatic intensity scale lower bound stays
-pinned at `0`. Stale cached sampling values are ignored after an image load, so
-existing local viewer cache files do not need manual migration.
+viewer chooses automatic color levels. Detector images normalize the complete
+finite logarithmic range and apply a square-root contrast stretch. This raises
+weak background structure into the visible part of the color map while keeping
+the strongest pixel in range instead of clipping the high-intensity tail. The
+stretch is display-only: cursor values, profiles, and conversions still use the
+original data, while rendered image exports reflect the active display.
+Constant images receive a safe midpoint display level. `φ/2θ` and `q-space`
+displays keep their converted values intact. Stale cached sampling values are
+ignored after an image load, so existing local viewer cache files do not need
+manual migration.
 
 ### Typical detector-to-angle workflow
 
